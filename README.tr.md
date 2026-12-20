@@ -43,8 +43,8 @@ Seri komutlar: `?` durum, `P` ayarlar, `T=265` hedef 26.5 °C, `H=10` histerezis
 
 ## Test
 
-Proje sadece simülasyonda ve birim testleriyle denendi, gerçek bir kartta değil. Kontrol mantığı için gcc ile
-çalışan 21 test var, bir betik de bütün kaynak dosyaların geçerli C olduğunu kontrol ediyor:
+Kontrol mantığı için gcc ile çalışan 21 test var, bir betik de bütün kaynak dosyaların geçerli C olduğunu
+kontrol ediyor:
 
 ```bash
 cd test
@@ -52,7 +52,7 @@ gcc -funsigned-char -I../src -o test_control test_control.c && ./test_control
 ./syntax_check.sh
 ```
 
-Kod henüz CCS ile derlenmedi, bu yüzden ilk gerçek derlemede küçük düzeltmeler gerekebilir.
+Şimdiye kadar simülasyonda ve bu testlerle denendi; gerçek kartta ve CCS derleyicisinde henüz denenmedi.
 
 ## Sırada ne var?
 

@@ -43,8 +43,7 @@ Serial commands: `?` status, `P` print settings, `T=265` target 26.5 °C, `H=10`
 
 ## Testing
 
-This has only been tested in simulation and with unit tests, not on a real board. The control logic has
-21 tests that run with gcc, and a script checks that every source file is valid C:
+The control logic has 21 tests that run with gcc, and a script checks that every source file is valid C:
 
 ```bash
 cd test
@@ -52,7 +51,7 @@ gcc -funsigned-char -I../src -o test_control test_control.c && ./test_control
 ./syntax_check.sh
 ```
 
-The code hasn't been compiled with CCS yet, so the first real build may need small fixes.
+So far it has been checked in simulation and with these tests, not yet on a real board or with the CCS compiler.
 
 ## What's next
 
