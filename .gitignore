@@ -1,0 +1,10 @@
+*.hex
+*.cof
+*.err
+*.lst
+*.sym
+*.esym
+*.tre
+*.xsym
+*.pjt
+test/test_kontrol
