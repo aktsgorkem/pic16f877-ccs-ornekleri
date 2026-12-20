@@ -1,95 +1,97 @@
-# Akıllı Sera Kontrol Sistemi – PIC16F877 (CCS C)
+# Smart Greenhouse Controller – PIC16F877 (CCS C)
 
-Bir seranın **sıcaklık, toprak nemi ve ışık** değerlerini ölçüp ısıtıcı, fan, sulama pompası ve
-büyütme lambasını **otomatik yöneten**, LCD menüsü ve bilgisayar bağlantısı olan bir gömülü sistem projesi.
+*[Türkçe](README.tr.md)*
 
-Mikroişlemciler dersinde gördüğün her konu bu projede gerçek bir iş için kullanılıyor:
-ADC, LCD, Timer1 kesmesi, UART kesmesi, CCP1 PWM, dahili EEPROM, buton tarama, durum makinesi.
+An embedded system that measures **temperature, soil moisture and light** in a greenhouse and
+**automatically drives** a heater, a fan, an irrigation pump and a grow lamp, with an LCD menu and a
+serial (PC / Bluetooth) interface.
 
-## Özellikler
+It puts the core microcontroller topics to real use: ADC, LCD, Timer1 interrupt, UART interrupt,
+CCP1 PWM, internal EEPROM, button debouncing and a cooperative task scheduler.
 
-| Özellik | Nasıl yapılıyor |
+## Features
+
+| Feature | How |
 |---|---|
-| Sıcaklık ölçümü | LM35 → AN0, 8 örnek ortalaması, 0.1 °C çözünürlük |
-| Isıtıcı kontrolü | Histerezisli aç/kapa (ör. 24.0 °C'de açılır, 25.0 °C'de kapanır) |
-| Fan kontrolü | Hedefin üstündeki her 1 °C için PWM %20 artar (oransal / P kontrol) |
-| Sulama | Nem alt sınırın altına inince başlar, üst sınırda durur |
-| Kuru çalışma koruması | Pompa 30 sn çalışıp nem artmazsa durur, 60 sn kilitlenir, alarm verir |
-| Lamba | Ortam ışığı eşiğin altına inince yanar |
-| Alarm | Aşırı sıcaklık, sensör arızası veya pompa kilidi → buzzer + LCD uyarısı |
-| Menü | 4 butonla 6 ayar, LCD'de düzenleme, 15 sn işlem yoksa çıkış |
-| Kalıcı ayar | Ayarlar EEPROM'a imza + sağlama toplamı ile yazılır, elektrik gidince kaybolmaz |
-| Bilgisayar bağlantısı | UART 9600 baud: komutla ayar değiştirme, 5 sn'de bir otomatik rapor |
-| Görev planlayıcı | `delay` yok: Timer1 her 10 ms'de tik üretir, işler farklı aralıklarla yapılır |
+| Temperature measurement | LM35 on AN0, 8-sample average, 0.1 °C resolution |
+| Heater control | On/off with hysteresis (e.g. on at 24.0 °C, off at 25.0 °C) |
+| Fan control | PWM duty rises 20 % for every 1 °C above target (proportional / P control) |
+| Irrigation | Starts below the low moisture limit, stops at the upper limit |
+| Dry-run protection | If the pump runs 30 s without reaching the limit it stops, locks out for 60 s and raises an alarm |
+| Grow lamp | Turns on when ambient light drops below a threshold |
+| Alarm | Over-temperature, sensor fault or pump lockout → buzzer + LCD warning |
+| Menu | 6 settings edited with 4 buttons; leaves after 15 s of inactivity |
+| Persistent settings | Stored in EEPROM with a signature and checksum, survive power loss |
+| PC link | 9600 baud UART: change settings by command, automatic report every 5 s |
+| Scheduler | No `delay` in the loop: Timer1 ticks every 10 ms and tasks run at different rates |
 
-## Klasör yapısı
+## Layout
 
 ```
-pic-akilli-sera/
-├── src/
-│   ├── main.c          → donanım ayarı, Timer1 kesmesi, ana döngü (derlenecek tek dosya)
-│   ├── config.h        → pin atamaları, sabitler, veri yapıları
-│   ├── kontrol.c       → karar mantığı (ısıtıcı, fan, pompa, lamba, alarm)
-│   ├── sensorler.c     → ADC okuma, filtreleme, çıkışları pinlere uygulama
-│   ├── eeprom_ayar.c   → ayarları EEPROM'a kaydetme / okuma
-│   ├── butonlar.c      → buton debounce ve basılı tutma tekrarı
-│   ├── ekran.c         → LCD sayfaları ve ayar menüsü
-│   └── uart_komut.c    → seri port komutları ve raporlar
-├── test/
-│   ├── test_kontrol.c  → kontrol mantığının bilgisayarda (gcc) testi
-│   └── syntax_check.sh → bütün kodun söz dizimi kontrolü
-└── docs/
-    ├── devre-baglantilari.md → Proteus'ta kurulacak devre, pin tablosu
-    ├── calisma-mantigi.md    → akış, zamanlama ve hesaplar
-    └── gelistirme-fikirleri.md
+src/
+├── main.c             → hardware setup, Timer1 ISR, main loop (the only file you compile)
+├── config.h           → pin map, constants, data structures
+├── control.c          → decision logic (heater, fan, pump, lamp, alarm)
+├── sensors.c          → ADC reading, filtering, applying outputs to pins
+├── eeprom_settings.c  → save / load settings in EEPROM
+├── buttons.c          → debounce and auto-repeat
+├── display.c          → LCD pages and settings menu
+└── uart_commands.c    → serial commands and reports
+test/
+├── test_control.c     → host (gcc) tests of the control logic
+└── syntax_check.sh    → syntax check of all source files
+docs/
+├── wiring.md          → Proteus circuit and pin table
+├── how-it-works.md    → scheduling, formulas and calculations
+└── ideas.md           → ways to extend the project
 ```
 
-## Derleme ve simülasyon
+## Build and simulate
 
-1. **CCS C (PCW)** → *Project → Open* değil, sadece `src/main.c`'yi aç (diğer dosyalar `#include` ile gelir).
-2. *Compile* → `main.hex` oluşur.
-3. **Proteus**'ta devreyi `docs/devre-baglantilari.md`'deki tabloya göre kur.
-4. PIC16F877'ye çift tıkla → *Program File:* `main.hex`, *Processor Clock:* **4 MHz**.
-5. Simülasyonu başlat. LM35'in oklarıyla sıcaklığı, potansiyometrelerle nem ve ışığı değiştir;
-   çıkışların nasıl tepki verdiğini izle.
-6. **Virtual Terminal**'i RC6/RC7'ye bağla (9600 baud) ve `?` yazıp Enter'a bas.
+1. Open only `src/main.c` in **CCS C (PCW)** (the other files are pulled in with `#include`).
+2. *Compile* → `main.hex`.
+3. Build the circuit in **Proteus** following [`docs/wiring.md`](docs/wiring.md).
+4. Double-click the PIC16F877 → *Program File:* `main.hex`, *Processor Clock:* **4 MHz**.
+5. Run. Change the temperature with the LM35 arrows and moisture / light with the potentiometers,
+   and watch the outputs react.
+6. Connect a **Virtual Terminal** to RC6/RC7 (9600 baud), type `?` and press Enter.
 
-## Butonlar
+## Buttons
 
-| Buton | Ana ekranda | Menüde |
+| Button | Main screen | In the menu |
 |---|---|---|
-| MENU (RB1) | Ayar menüsüne gir | Sonraki ayara geç |
-| YUKARI (RB2) | Sonraki sayfa | Değeri artır (basılı tutunca hızlı) |
-| AŞAĞI (RB3) | Önceki sayfa | Değeri azalt |
-| OK (RB4) | – | Kaydet ve çık |
+| MENU (RB1) | Open settings | Next setting |
+| UP (RB2) | Next page | Increase (hold to repeat) |
+| DOWN (RB3) | Previous page | Decrease |
+| OK (RB4) | – | Save and exit |
 
-## Seri port komutları
+## Serial commands
 
-| Komut | Anlamı |
+| Command | Meaning |
 |---|---|
-| `?` | Anlık ölçümler ve çıkışlar |
-| `A` | Ayarları listele |
-| `T=265` | Hedef sıcaklık 26.5 °C (değer ×10 yazılır) |
-| `H=10` | Isıtıcı histerezisi 1.0 °C |
-| `N=35` / `M=60` | Nem alt / üst sınırı (%) |
-| `L=30` | Işık eşiği (%) |
-| `R=8` | Alarm farkı (hedef + 8 °C) |
-| `S` | Ayarları EEPROM'a kaydet |
-| `V` | Varsayılan ayarlara dön |
+| `?` | Current readings and outputs |
+| `P` | Print settings |
+| `T=265` | Target temperature 26.5 °C (value ×10) |
+| `H=10` | Heater hysteresis 1.0 °C |
+| `L=35` / `U=60` | Soil moisture low / upper limit (%) |
+| `G=30` | Grow-lamp light threshold (%) |
+| `A=8` | Alarm offset (target + 8 °C) |
+| `S` | Save settings to EEPROM |
+| `D` | Restore defaults |
 
-## Testler
+## Tests
 
-CCS derleyicisi olmadan da kontrol mantığını bilgisayarda deneyebilirsin (Linux / WSL / MinGW):
+The control logic can be checked on a PC without the CCS compiler (Linux / WSL / MinGW):
 
 ```bash
 cd test
-gcc -funsigned-char -I../src -o test_kontrol test_kontrol.c
-./test_kontrol          # 21 test: histerezis, fan, pompa koruması, lamba, sensör hatası
-./syntax_check.sh       # bütün kodun söz dizimi kontrolü
+gcc -funsigned-char -I../src -o test_control test_control.c
+./test_control          # 21 tests: hysteresis, fan, pump protection, lamp, sensor fault
+./syntax_check.sh       # syntax check of the whole code base
 ```
 
-`kontrol.c` pinlere hiç dokunmadığı için bu mümkün: önce karar ver, sonra uygula (`cikislari_uygula`).
-Bu ayrım gerçek projelerde de kullanılan iyi bir alışkanlık.
+This works because `control.c` never touches a pin: decide first, then apply (`outputs_apply`).
+Keeping those two apart is a good habit in real projects too.
 
-> Not: Kod CCS'ye özel yazımlar içeriyor (`#int_timer1`, `int1`, `printf(lcd_putc, ...)`).
-> Testler mantığı doğruluyor ama gerçek derleme CCS'de yapılmalı. Derleyici hata verirse satır numarasıyla birlikte not al.
+> The code uses CCS-specific syntax (`#int_timer1`, `int1`, `printf(lcd_putc, ...)`). The tests verify
+> the logic; the real build must be done in CCS. If the compiler reports an error, note the line number.

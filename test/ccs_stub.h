@@ -1,4 +1,4 @@
-// Sadece söz dizimi (syntax) kontrolü için CCS yerleşik fonksiyonlarının boş karşılıkları.
+// Empty equivalents of CCS built-ins, only for a syntax check on a PC.
 #include "host_stub.h"
 #include <stdlib.h>
 enum { PIN_B1=1, PIN_B2, PIN_B3, PIN_B4, PIN_C0, PIN_C1, PIN_C3, PIN_C6, PIN_C7, PIN_E0, PIN_E1 };

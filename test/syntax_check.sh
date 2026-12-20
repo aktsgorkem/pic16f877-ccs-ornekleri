@@ -1,7 +1,7 @@
 #!/bin/sh
-# CCS'ye özel satırları (#fuses, #use, #int_..., #device) atıp kalan C kodunu gcc ile
-# söz dizimi açısından kontrol eder. Gerçek derleme için CCS C kullanılmalıdır.
-# CCS'deki printf(lcd_putc, ...) yazımı standart C'de yok, bu yüzden kontrol dışında tutulur.
+# Strips CCS-only lines (#fuses, #use, #int_..., #device) and checks the remaining
+# C code with gcc. The real build must still be done with CCS C.
+# CCS's printf(lcd_putc, ...) form is not standard C, so it is replaced for the check.
 set -e
 cd "$(dirname "$0")/../src"
 TMP=$(mktemp -d)
@@ -10,12 +10,12 @@ for f in *.c *.h; do
       -e '/^#include <16F877.h>/d' -e '/^#include <lcd.c>/d' -e '/^#include <stdlib.h>/d' \
       -e 's/printf(lcd_putc, */lcdprintf(/g' "$f" > "$TMP/$f"
 done
-cat > "$TMP/onek.h" <<'H'
+cat > "$TMP/prefix.h" <<'H'
 #include "ccs_stub.h"
 #include <stdarg.h>
 static void lcdprintf(const char *f, ...){ (void)f; }
 H
 gcc -fsyntax-only -Wall -Wno-unused-function -Wno-main -Wno-char-subscripts -Wno-format -funsigned-char \
-    -I"$(dirname "$0")/../test" -I"$TMP" -include "$TMP/onek.h" "$TMP/main.c"
+    -I"$(dirname "$0")/../test" -I"$TMP" -include "$TMP/prefix.h" "$TMP/main.c"
 rm -rf "$TMP"
-echo "Soz dizimi kontrolu: OK"
+echo "Syntax check: OK"
