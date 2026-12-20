@@ -58,7 +58,3 @@ gcc -funsigned-char -I../src -o test_control test_control.c && ./test_control
 
 Lambayı saate göre yakmak için DS1307 saat modülü, havadaki nem için DHT22 ve ölçümleri harici bir EEPROM'a
 kaydetmek.
-
----
-*Bu bir öğrenme projesi. Claude adlı yapay zekâ asistanıyla birlikte yazdım ve her parçanın nasıl çalıştığını
-öğrenmek için kullanıyorum.*

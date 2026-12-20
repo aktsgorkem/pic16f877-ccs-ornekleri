@@ -57,7 +57,3 @@ So far it has been checked in simulation and with these tests, not yet on a real
 
 A DS1307 clock to run the lamp on a schedule, a DHT22 for air humidity, and logging readings to an
 external EEPROM.
-
----
-*This is a study project. I wrote it together with Claude, an AI assistant, and I'm using it to learn how
-each part works.*
