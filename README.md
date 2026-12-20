@@ -1,97 +1,64 @@
-# Smart Greenhouse Controller – PIC16F877 (CCS C)
+# Smart Greenhouse Controller (PIC16F877)
 
 *[Türkçe](README.tr.md)*
 
-An embedded system that measures **temperature, soil moisture and light** in a greenhouse and
-**automatically drives** a heater, a fan, an irrigation pump and a grow lamp, with an LCD menu and a
-serial (PC / Bluetooth) interface.
+A small greenhouse controller written in CCS C for the PIC16F877, the chip we use in my microprocessors course.
+Instead of separate "blink an LED" and "read the ADC" exercises, I wanted one project where every topic
+from the course has a real job: ADC, LCD, timer and UART interrupts, PWM, EEPROM and button handling.
 
-It puts the core microcontroller topics to real use: ADC, LCD, Timer1 interrupt, UART interrupt,
-CCP1 PWM, internal EEPROM, button debouncing and a cooperative task scheduler.
+## What it does
 
-## Features
+It reads temperature (LM35), soil moisture and light, and decides what to switch on:
 
-| Feature | How |
-|---|---|
-| Temperature measurement | LM35 on AN0, 8-sample average, 0.1 °C resolution |
-| Heater control | On/off with hysteresis (e.g. on at 24.0 °C, off at 25.0 °C) |
-| Fan control | PWM duty rises 20 % for every 1 °C above target (proportional / P control) |
-| Irrigation | Starts below the low moisture limit, stops at the upper limit |
-| Dry-run protection | If the pump runs 30 s without reaching the limit it stops, locks out for 60 s and raises an alarm |
-| Grow lamp | Turns on when ambient light drops below a threshold |
-| Alarm | Over-temperature, sensor fault or pump lockout → buzzer + LCD warning |
-| Menu | 6 settings edited with 4 buttons; leaves after 15 s of inactivity |
-| Persistent settings | Stored in EEPROM with a signature and checksum, survive power loss |
-| PC link | 9600 baud UART: change settings by command, automatic report every 5 s |
-| Scheduler | No `delay` in the loop: Timer1 ticks every 10 ms and tasks run at different rates |
+- **Heater** turns on below the target temperature and off when it's reached, with a small hysteresis band
+  so the relay doesn't chatter.
+- **Fan** speed rises with how far the temperature is above target (simple proportional control on PWM).
+- **Pump** waters when the soil is too dry and stops at the upper limit. If it runs for 30 seconds and the soil
+  still isn't wet, it assumes the tank is empty, locks itself out for a minute and sounds the alarm.
+- **Grow lamp** comes on when it gets dark.
 
-## Layout
+Settings are changed with four buttons on an LCD menu (or over the serial port) and are saved to EEPROM
+so they survive a power cut. If the temperature sensor wire breaks, everything goes to a safe state.
 
-```
-src/
-├── main.c             → hardware setup, Timer1 ISR, main loop (the only file you compile)
-├── config.h           → pin map, constants, data structures
-├── control.c          → decision logic (heater, fan, pump, lamp, alarm)
-├── sensors.c          → ADC reading, filtering, applying outputs to pins
-├── eeprom_settings.c  → save / load settings in EEPROM
-├── buttons.c          → debounce and auto-repeat
-├── display.c          → LCD pages and settings menu
-└── uart_commands.c    → serial commands and reports
-test/
-├── test_control.c     → host (gcc) tests of the control logic
-└── syntax_check.sh    → syntax check of all source files
-docs/
-├── wiring.md          → Proteus circuit and pin table
-├── how-it-works.md    → scheduling, formulas and calculations
-└── ideas.md           → ways to extend the project
-```
+## Running it
 
-## Build and simulate
+1. Open only `src/main.c` in CCS C; the other files are pulled in with `#include`. Compile.
+2. Build the circuit in Proteus using the pin table in [docs/wiring.md](docs/wiring.md) and load `main.hex`
+   into the PIC with a 4 MHz clock.
+3. Play with the LM35 and the two potentiometers and watch the outputs react.
+4. Connect a Virtual Terminal to RC6/RC7 at 9600 baud and type `?` for a status line.
 
-1. Open only `src/main.c` in **CCS C (PCW)** (the other files are pulled in with `#include`).
-2. *Compile* → `main.hex`.
-3. Build the circuit in **Proteus** following [`docs/wiring.md`](docs/wiring.md).
-4. Double-click the PIC16F877 → *Program File:* `main.hex`, *Processor Clock:* **4 MHz**.
-5. Run. Change the temperature with the LM35 arrows and moisture / light with the potentiometers,
-   and watch the outputs react.
-6. Connect a **Virtual Terminal** to RC6/RC7 (9600 baud), type `?` and press Enter.
+Serial commands: `?` status, `P` print settings, `T=265` target 26.5 °C, `H=10` hysteresis 1.0 °C,
+`L=35` / `U=60` soil limits, `G=30` light threshold, `A=8` alarm offset, `S` save, `D` defaults.
 
-## Buttons
+## The tricky parts
 
-| Button | Main screen | In the menu |
-|---|---|---|
-| MENU (RB1) | Open settings | Next setting |
-| UP (RB2) | Next page | Increase (hold to repeat) |
-| DOWN (RB3) | Previous page | Decrease |
-| OK (RB4) | – | Save and exit |
+- **Doing several things "at once" on a slow chip.** There's no `delay()` in the main loop. Timer1 ticks every
+  10 ms and the loop runs each job at its own rate: buttons every tick, sensors every 500 ms, the LCD every second.
+  The Timer1 preload math is in [docs/how-it-works.md](docs/how-it-works.md).
+- **Avoiding floats.** On an 8-bit PIC floating point is slow, so temperatures are kept as integers ×10
+  (25.3 °C is stored as 253).
+- **Keeping logic away from hardware.** `control.c` only makes decisions and never touches a pin. That one rule
+  is what made it possible to test the logic on a PC.
 
-## Serial commands
+## Testing
 
-| Command | Meaning |
-|---|---|
-| `?` | Current readings and outputs |
-| `P` | Print settings |
-| `T=265` | Target temperature 26.5 °C (value ×10) |
-| `H=10` | Heater hysteresis 1.0 °C |
-| `L=35` / `U=60` | Soil moisture low / upper limit (%) |
-| `G=30` | Grow-lamp light threshold (%) |
-| `A=8` | Alarm offset (target + 8 °C) |
-| `S` | Save settings to EEPROM |
-| `D` | Restore defaults |
-
-## Tests
-
-The control logic can be checked on a PC without the CCS compiler (Linux / WSL / MinGW):
+This has only been tested in simulation and with unit tests, not on a real board. The control logic has
+21 tests that run with gcc, and a script checks that every source file is valid C:
 
 ```bash
 cd test
-gcc -funsigned-char -I../src -o test_control test_control.c
-./test_control          # 21 tests: hysteresis, fan, pump protection, lamp, sensor fault
-./syntax_check.sh       # syntax check of the whole code base
+gcc -funsigned-char -I../src -o test_control test_control.c && ./test_control
+./syntax_check.sh
 ```
 
-This works because `control.c` never touches a pin: decide first, then apply (`outputs_apply`).
-Keeping those two apart is a good habit in real projects too.
+The code hasn't been compiled with CCS yet, so the first real build may need small fixes.
 
-> The code uses CCS-specific syntax (`#int_timer1`, `int1`, `printf(lcd_putc, ...)`). The tests verify
-> the logic; the real build must be done in CCS. If the compiler reports an error, note the line number.
+## What's next
+
+A DS1307 clock to run the lamp on a schedule, a DHT22 for air humidity, and logging readings to an
+external EEPROM.
+
+---
+*This is a study project. I wrote it together with Claude, an AI assistant, and I'm using it to learn how
+each part works.*
